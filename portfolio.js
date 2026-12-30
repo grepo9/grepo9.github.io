@@ -1,5 +1,5 @@
 import { PHOTOS } from './data/photos.js';
-import { MAP } from './data/map.js';
+import { MAP, CALIFORNIA } from './data/map.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const gallery = $('.gallery'), map = $('.map'), viewer = $('.viewer');
@@ -10,11 +10,18 @@ let index = 0;       // the photo in view
 
 /* ---------- minimap ---------- */
 const merc = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
-const point = ({ lat, lon }) => [(lon - MAP.origin.lon) * MAP.k, -(merc(lat) - merc(MAP.origin.lat)) * MAP.k];
-$('.map-land').setAttribute('d', MAP.land);
+function regionFor({ lat, lon }) {
+  return [MAP, CALIFORNIA].find(({ box: [west, south, east, north] }) =>
+    lon >= west && lon <= east && lat >= south && lat <= north);
+}
+function point({ lat, lon }, region) {
+  return [(lon - region.origin.lon) * region.k, -(merc(lat) - merc(region.origin.lat)) * region.k];
+}
+let activeRegion;
 
-function drawRoute() {
-  const pts = shown.filter(photo => photo.lat != null && photo.lon != null).map(point);
+function drawRoute(region) {
+  const pts = shown.filter(photo => regionFor(photo) === region).map(photo => point(photo, region));
+  $('.map-land').setAttribute('d', region.land);
   $('.map-stops').innerHTML = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4"/>`).join('');
   let d = '';
   for (let i = 1; i < pts.length; i++) {
@@ -27,12 +34,19 @@ function drawRoute() {
 let landing;
 function moveMap(photo, glide) {
   clearTimeout(landing);
-  const hasLocation = photo.lat != null && photo.lon != null;
-  map.toggleAttribute('hidden', !hasLocation);
-  if (!hasLocation) return;
-  const [x, y] = point(photo);
-  $('.map-pan').style.transform = `translate(${-x}px, ${-y}px)`;
-  map.setAttribute('aria-label', `Map showing ${photo.place}`);
+  const region = regionFor(photo);
+  map.toggleAttribute('hidden', !region);
+  if (!region) return;
+  if (activeRegion !== region) {
+    activeRegion = region;
+    drawRoute(region);
+    glide = false;
+  }
+  const [x, y] = point(photo, region);
+  const pan = $('.map-pan');
+  pan.style.transition = glide ? '' : 'none';
+  pan.style.transform = `translate(${-x}px, ${-y}px)`;
+  map.setAttribute('aria-label', `Map showing ${photo.name}, ${photo.place}`);
   if (glide && !calm.matches) {
     $('.map-zoom').style.transform = 'scale(.5)'; // pull back, glide, settle in
     landing = setTimeout(() => { $('.map-zoom').style.transform = 'scale(1)'; }, 750);
@@ -63,8 +77,11 @@ function panel(photo, i) {
     caption.remove();
   } else {
     $('h2', s).textContent = photo.name;
-    $('.native', s).textContent = photo.native || '';
-    $('.native', s).lang = photo.lang || '';
+    const native = $('.native', s);
+    if (photo.native) {
+      native.textContent = photo.native;
+      native.lang = photo.lang;
+    } else native.remove();
     $('.where', s).textContent = photo.place || '';
   }
   return s;
@@ -145,5 +162,4 @@ viewer.addEventListener('keydown', (e) => {
 });
 
 gallery.replaceChildren(...shown.map(panel));
-drawRoute();
 arrive(0, false);

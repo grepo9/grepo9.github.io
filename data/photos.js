@@ -2,17 +2,17 @@
 export const PHOTOS = [
   {
     collection: 'color',
-    src: '/img/korea-japan-2026/torii.webp', width: 2400, height: 1350,
-    alt: 'A cedar torii gate framed by dark evergreens and yellow autumn leaves',
-    name: 'Meiji Jingu', native: '明治神宮', lang: 'ja', place: 'Shibuya, Tokyo',
-    lat: 35.6764, lon: 139.6993, tone: '#170e09',
-  },
-  {
-    collection: 'color',
     src: '/img/korea-japan-2026/DSCF1260-Alpine-Matched.webp', width: 2400, height: 1600,
     alt: 'A white arched bridge leading to a pavilion reflected in a winter pond',
     name: 'Hyangwonjeong', native: '향원정', lang: 'ko', place: 'Gyeongbokgung, Seoul',
     lat: 37.5826, lon: 126.977, tone: '#0a1416',
+  },
+  {
+    collection: 'color',
+    src: '/img/korea-japan-2026/torii.webp', width: 2400, height: 1350,
+    alt: 'A cedar torii gate framed by dark evergreens and yellow autumn leaves',
+    name: 'Meiji Jingu', native: '明治神宮', lang: 'ja', place: 'Shibuya, Tokyo',
+    lat: 35.6764, lon: 139.6993, tone: '#170e09',
   },
   {
     collection: 'color',

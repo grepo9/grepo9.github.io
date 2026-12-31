@@ -210,8 +210,7 @@ function fillCaption(target, photo) {
   $('.where', target).textContent = photo.place;
 }
 function captionMap(i) {
-  const current = points[i] ? i : groups[0]?.indices[0] ?? i;
-  fillCaption($('.map-caption'), shown[current]);
+  fillCaption($('.map-caption'), shown[i]);
 }
 function pinSource(photo) {
   return '/img/pins/' + filename(photo) + '.webp';
@@ -234,7 +233,7 @@ function initBasemap() {
     maxZoom: 13,
     attributionControl: false,
     fadeDuration: 0,
-    renderWorldCopies: false,
+    renderWorldCopies: true,
     center: [126.977, 37.5826],
     zoom: 3.2,
     style: {
@@ -284,7 +283,7 @@ function drawMap(name) {
   const atlas = regions[region];
   $('.map-land').setAttribute('d', atlas.land);
   countryLabels.forEach(({ element }) => element.remove());
-  countryLabels = atlas.labels.map(label => {
+  countryLabels = Object.values(regions).flatMap(r => r.labels).map(label => {
     const element = document.createElement('span');
     element.className = 'map-country';
     element.textContent = label.name;
@@ -292,21 +291,32 @@ function drawMap(name) {
     $('.atlas').append(element);
     return { element, position: point(label) };
   });
-  points = shown.map(photo => regionOf(photo) === region ? point(photo) : null);
-  camera = [...(points[index] || points.find(Boolean))];
-  const route = points.filter(Boolean);
+  points = shown.map(point);
+  camera = [...points[index]];
+  // Keep the routes separate even when both regions are in view.
+  const route = points.filter((_, i) => regionOf(shown[i]) === 'asia');
   $('.map-route').setAttribute('d', route.length > 1 ? 'M' + route.map(p => p.join(' ')).join('L') : '');
-  dots = route.map(() => document.createElement('span'));
+  dots = points.map(() => document.createElement('span'));
   const marker = document.createElement('span');
   marker.className = 'map-position';
   $('.dots').replaceChildren(...dots, marker);
 
+  $$('[data-region]').forEach(b => b.setAttribute('aria-pressed', b.dataset.region === name));
+  mapKey = '';
+  captionMap(index);
+  drawPins(false);
+}
+
+let compactPins = false;
+function drawPins(compact) {
+  closeChoices();
+  compactPins = compact;
   groups = [];
   shown.forEach((photo, i) => {
-    if (!points[i]) return;
-    let group = groups.find(item => item.name === groupFor(photo));
+    const name = compact && regionOf(photo) === 'asia' ? 'Asia' : groupFor(photo);
+    let group = groups.find(item => item.name === name);
     if (!group) {
-      group = { name: groupFor(photo), indices: [] };
+      group = { name, indices: [] };
       groups.push(group);
     }
     group.indices.push(i);
@@ -334,9 +344,6 @@ function drawMap(name) {
     return b;
   });
   $('.pins').replaceChildren(...pins);
-  $$('[data-region]').forEach(b => b.setAttribute('aria-pressed', b.dataset.region === name));
-  mapKey = '';
-  captionMap(index);
 }
 function closeChoices(refocus = false) {
   if (!activeGroup) return;
@@ -358,6 +365,7 @@ function showChoices(group, pin) {
     b.addEventListener('click', () => choose(i));
     return b;
   }));
+  choices.classList.toggle('many', group.indices.length > 3);
   choices.hidden = false;
   $('button', choices).focus({ preventScroll: true });
 }
@@ -416,8 +424,8 @@ function paintMap(dt) {
     const current = Math.round(progress);
     const nextRegion = regionOf(shown[current]);
     if (region !== nextRegion) drawMap(nextRegion);
-    const start = points[Math.floor(progress)] || points[current];
-    const end = points[Math.ceil(progress)] || points[current];
+    const start = regionOf(shown[Math.floor(progress)]) === region ? points[Math.floor(progress)] : points[current];
+    const end = regionOf(shown[Math.ceil(progress)]) === region ? points[Math.ceil(progress)] : points[current];
     const fraction = progress - Math.floor(progress);
     camera = [lerp(start[0], end[0], fraction), lerp(start[1], end[1], fraction)];
   }
@@ -433,15 +441,21 @@ function paintMap(dt) {
   const near = r0 / 44, whole = exploredView?.scale || Math.min(W / (small ? 196 : 205), H / 170), z = near * (whole / near) ** t;
   const ax = lerp(mx, W / 2, t), ay = lerp(my, H * (small || exploredView ? 0.5 : 0.55), t);
   const overview = exploredView || regions[region].overview;
-  const cx = lerp(camera[0], overview.x, t), cy = lerp(camera[1], overview.y, t);
+  const compact = t === 1 && z * regions[region].k < (small ? 11 : 18);
+  if (mapOpen && compact !== compactPins) drawPins(compact);
+  const world = 360 * regions[region].k;
+  const nearest = (x, center) => x + Math.round((center - x) / world) * world;
+  const cx = lerp(nearest(camera[0], overview.x), overview.x, t), cy = lerp(camera[1], overview.y, t);
+  const screenX = x => ax + (nearest(x, cx) - cx) * z;
   if (!exploredView || t < 1) syncBasemap(ax, ay, cx, cy, z);
   $('.credits').hidden = $('.map-zoom').hidden = !mapOpen || !atlas.classList.contains('ready');
   $('.atlas g').setAttribute('transform', `translate(${ax} ${ay}) scale(${z}) translate(${-cx} ${-cy})`);
+  $('.map-route').setAttribute('transform', `translate(${nearest(points[0][0], cx) - points[0][0]} 0)`);
   for (const { element, position: [x, y] } of countryLabels) {
-    element.hidden = t < 0.8;
+    element.hidden = t < 0.8 || compact;
     if (element.hidden) continue;
     element.style.opacity = clamp((t - 0.8) / 0.2);
-    element.style.left = `${ax + (x - cx) * z}px`;
+    element.style.left = `${screenX(x)}px`;
     element.style.top = `${ay + (y - cy) * z}px`;
   }
 
@@ -453,8 +467,7 @@ function paintMap(dt) {
   marker.style.transform = `translate(${mx - 3.5}px, ${my - 3.5}px)`;
   let dotIndex = 0;
   shown.forEach((photo, i) => {
-    if (!points[i]) return;
-    const here = i === index, x = ax + (points[i][0] - cx) * z, y = ay + (points[i][1] - cy) * z;
+    const here = i === index, x = screenX(points[i][0]), y = ay + (points[i][1] - cy) * z;
     const size = lerp(here ? 7 : 5, here ? 11 : 8, t);
     Object.assign(dots[dotIndex++].style, {
       width: `${size}px`, height: `${size}px`,
@@ -469,7 +482,7 @@ function paintMap(dt) {
     const i = fly ? picked : group.indices[0];
     const photo = shown[i], here = group.indices.includes(index);
     const anchor = points[group.indices[0]];
-    const x = ax + (anchor[0] - cx) * z, y = ay + (anchor[1] - cy) * z;
+    const x = screenX(anchor[0]), y = ay + (anchor[1] - cy) * z;
     const pin = pins[slot];
     const count = $('.count', pin);
     if (count) count.hidden = fly;
@@ -478,6 +491,7 @@ function paintMap(dt) {
     const f = (small ? 40 : 78) / Math.max(photo.width, photo.height);
     let w = photo.width * f, h = photo.height * f, left = x - w / 2, top = y - 11 - h;
     let s = ease((r - Math.hypot(x - mx, y - my)) / (small ? 90 : 220)) * ease(t * 1.6);
+    if (!fly && (x + w / 2 < 0 || x - w / 2 > W || y < 0 || y - h > H)) s = 0;
     if (fly) {
       const to = $('button img', panels[i]).getBoundingClientRect(), g = 1 - t;
       left = lerp(left, to.left, g); top = lerp(top, to.top, g); w = lerp(w, to.width, g); h = lerp(h, to.height, g); s = 1;
@@ -516,6 +530,7 @@ function bindMap() {
     else toggleMap(false);
   });
   $$('[data-region]').forEach(b => b.addEventListener('click', () => {
+    basemap?.stop();
     closeChoices();
     drawMap(b.dataset.region);
   }));

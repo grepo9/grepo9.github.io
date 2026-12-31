@@ -8,8 +8,17 @@ const phone = matchMedia('(max-width: 700px)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const RAIL = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
 const regions = {
-  asia: { ...MAP, overview: { x: 63, y: 16 } },
-  california: { ...CALIFORNIA, overview: { x: 0, y: 0 } },
+  asia: {
+    ...MAP, overview: { x: 63, y: 16 },
+    labels: [
+      { name: 'South Korea', lat: 36.1, lon: 127.9 },
+      { name: 'Japan', lat: 39.1, lon: 140.85 },
+    ],
+  },
+  california: {
+    ...CALIFORNIA, overview: { x: 0, y: 0 },
+    labels: [{ name: 'United States', lat: 37.7, lon: -117.8 }],
+  },
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -161,7 +170,7 @@ function point({ lat, lon }) {
   const { origin, k } = regions[region];
   return [(lon - origin.lon) * k, -(merc(lat) - merc(origin.lat)) * k];
 }
-let region, groups = [], activeGroup;
+let region, groups = [], activeGroup, countryLabels = [];
 const groupFor = photo => photo.group || photo.name;
 let mapOpen = false;
 let opened = 0;        // 0 minimap, 1 full map
@@ -195,6 +204,15 @@ function drawMap(name) {
   region = name;
   const atlas = regions[region];
   $('.map-land').setAttribute('d', atlas.land);
+  countryLabels.forEach(({ element }) => element.remove());
+  countryLabels = atlas.labels.map(label => {
+    const element = document.createElement('span');
+    element.className = 'map-country';
+    element.textContent = label.name;
+    element.hidden = true;
+    $('.atlas').append(element);
+    return { element, position: point(label) };
+  });
   points = shown.map(photo => regionOf(photo) === region ? point(photo) : null);
   camera = [...(points[index] || points.find(Boolean))];
   const route = points.filter(Boolean);
@@ -333,6 +351,13 @@ function paintMap(dt) {
   const overview = regions[region].overview;
   const cx = lerp(camera[0], overview.x, t), cy = lerp(camera[1], overview.y, t);
   $('.atlas g').setAttribute('transform', `translate(${ax} ${ay}) scale(${z}) translate(${-cx} ${-cy})`);
+  for (const { element, position: [x, y] } of countryLabels) {
+    element.hidden = t < 0.8;
+    if (element.hidden) continue;
+    element.style.opacity = clamp((t - 0.8) / 0.2);
+    element.style.left = `${ax + (x - cx) * z}px`;
+    element.style.top = `${ay + (y - cy) * z}px`;
+  }
 
   // the chosen photo grows from its pin into its place; the corner stays clear for the minimap
   const flying = picked >= 0 && !goal && t > 0, c = r0 + 4;

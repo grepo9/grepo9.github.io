@@ -1,5 +1,5 @@
 :root {
-  --rail: 176px;            /* width of the left text column on desktop */
+  --rail: 156px;            /* width of the left text column on desktop */
   --text: #e9eeed;
   --latin: 'Inter', 'Helvetica Neue', Arial, sans-serif;
   --japanese: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 [hidden] { display: none !important; }
 
 /* left column */
-.bar { position: fixed; z-index: 7; inset: 0 auto auto 0; text-shadow: 0 0 10px rgb(4 8 9 / .75), 0 0 3px rgb(4 8 9 / .6); width: var(--rail); padding: 10px 0 0 16px; pointer-events: none; }
+.bar { position: fixed; z-index: 7; inset: 0 auto auto 0; text-shadow: 0 0 10px rgb(4 8 9 / .75), 0 0 3px rgb(4 8 9 / .6); width: var(--rail); padding: 10px 0 0 10px; pointer-events: none; }
 .bar h1 { margin: 0; font-size: clamp(1rem, 2.2vw, 1.25rem); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 44px; white-space: nowrap; }
 .bar nav { display: flex; flex-direction: column; align-items: flex-start; }
 .bar a, .bar button { display: flex; align-items: center; min-height: 44px; pointer-events: auto; font-size: .85rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; color: #d3dbda; }
@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .atlas path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .map-land { fill: rgb(233 238 237 / .2); stroke: rgb(233 238 237 / .5); stroke-width: 1; }
 .map-route { fill: none; stroke: #e07a58; stroke-width: 1.5; stroke-dasharray: 3 5; stroke-linecap: round; }
+.map-country { position: absolute; transform: translate(-50%, -50%); color: #d3dbda; font-size: 13px; letter-spacing: .12em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #0a1416, 0 0 6px #0a1416; pointer-events: none; }
 .dots span { position: absolute; left: 0; top: 0; border-radius: 50%; }
 .map-position { width: 7px; height: 7px; background: #e0633f; box-shadow: 0 0 0 4px rgb(224 99 63 / .28); }
 .pin { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; box-shadow: 0 0 0 1px rgb(5 12 13 / .7); }
@@ -105,6 +106,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .bar { position: relative; flex: none; width: auto; padding: 12px 18px 4px; text-shadow: none; }
   .trip { height: auto; } .stops, .side { display: none; } .stage { position: static; height: auto; }
   .regions { top: 105px; white-space: nowrap; font-size: 13px; }
+  .map-country { max-width: 68px; font-size: 11px; line-height: 1.35; }
   .choices { bottom: 72px; gap: 8px; }
   .map-close { right: 6px; } .map-caption { right: auto; left: 18px; bottom: 26px; font-size: 13px; }
   .bar nav { flex-direction: row; gap: 13px; }

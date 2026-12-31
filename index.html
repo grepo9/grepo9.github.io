@@ -13,9 +13,7 @@
 <link rel="canonical" href="https://grantchiu.com/">
 <meta name="theme-color" content="#0a1416">
 <link rel="icon" href="/seals/seal-surname.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400&family=Noto+Sans+KR:wght@400&display=swap">
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/portfolio.css">
 </head>
 <body data-collection="color">
@@ -24,31 +22,44 @@
   <nav aria-label="Collections">
     <a href="/" aria-current="page">Color</a>
     <a href="/monochrome/">Monochrome</a>
+    <button type="button" data-map aria-expanded="false">Map</button>
   </nav>
 </header>
 
-<svg hidden class="map" viewBox="0 0 88 88" role="img" aria-label="Map">
-  <g transform="translate(44 44)">
-    <g class="map-zoom"><g class="map-pan">
-      <path class="map-land"/>
-      <path class="map-trail"/>
-      <g class="map-stops"></g>
-    </g></g>
-    <path d="M0 -41.5 L2.6 -37 L-2.6 -37 Z" fill="#e9eeed"/>
-    <circle r="7" fill="#e0633f" fill-opacity=".25"/>
-    <circle r="3.2" fill="#e0633f"/>
-  </g>
-</svg>
+<div class="map" hidden>
+  <!-- One drawing serves as both the minimap and the full map: a circle clips it until it opens. -->
+  <div class="atlas">
+    <svg aria-hidden="true"><g><path class="map-land"/><path class="map-route"/></g></svg>
+    <div class="dots" aria-hidden="true"></div>
+  </div>
+  <div class="pins" role="group" aria-label="Photographs on the map"></div>
+  <div class="regions" role="group" aria-label="Map regions" hidden>
+    <button type="button" data-region="asia">Korea &amp; Japan</button>
+    <button type="button" data-region="california">California</button>
+  </div>
+  <div class="choices" role="group" aria-label="Choose a photograph" hidden></div>
+  <button type="button" class="ring" aria-label="Open the map"></button>
+  <button type="button" class="map-close" aria-label="Close map" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17"/></svg></button>
+  <div class="map-caption" aria-live="polite" hidden><p class="name"></p><p class="native"></p><p class="where"></p></div>
+</div>
 
-<main class="gallery" tabindex="-1" aria-label="Photographs"></main>
+<main class="gallery" tabindex="0" aria-label="Photographs"></main>
 
 <div class="viewer" role="dialog" aria-modal="true" aria-label="Full-screen photo" tabindex="-1" hidden>
   <img alt="">
   <div class="viewer-controls">
-    <button type="button" data-act="prev">Previous</button>
-    <button type="button" data-act="next">Next</button>
-    <button type="button" data-act="turn">Rotate</button>
-    <button type="button" data-act="close">Close</button>
+    <button type="button" data-act="prev" aria-label="Previous photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>
+    </button>
+    <button type="button" data-act="close" aria-label="Close viewer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+    </button>
+    <button type="button" data-act="next" aria-label="Next photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>
+    </button>
+    <button type="button" data-act="turn" aria-label="Rotate photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>
+    </button>
   </div>
 </div>
 

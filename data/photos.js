@@ -1,21 +1,18 @@
 // Dimensions follow the displayed orientation. Only geotagged photos show the minimap.
-// One regional pin for the three Bay Area photographs.
-const bayArea = {
-  name: 'Bay Area', place: 'California', lat: 37.74, lon: -122.25,
-};
-
 export const PHOTOS = [
   {
     collection: 'color',
-    src: '/img/korea-japan-2026/DSCF1260-Alpine-Matched.webp', width: 2400, height: 1600,
+    src: '/img/korea-japan-2026/DSCF1260-Alpine-Matched.webp', preview: '/img/previews/DSCF1260-Alpine-Matched.webp', width: 3200, height: 2133,
     alt: 'A white arched bridge leading to a pavilion reflected in a winter pond',
+    group: 'Gyeongbokgung',
     name: 'Hyangwonjeong', native: '향원정', lang: 'ko', place: 'Gyeongbokgung, Seoul',
     lat: 37.5826, lon: 126.977, tone: '#0a1416',
   },
   {
     collection: 'color',
-    src: '/img/korea-japan-2026/torii.webp', width: 2400, height: 1350,
+    src: '/img/korea-japan-2026/torii.webp', preview: '/img/previews/torii.webp', width: 3240, height: 2160,
     alt: 'A cedar torii gate framed by dark evergreens and yellow autumn leaves',
+    group: 'Tokyo and Mount Fuji',
     name: 'Meiji Jingu', native: '明治神宮', lang: 'ja', place: 'Shibuya, Tokyo',
     lat: 35.6764, lon: 139.6993, tone: '#170e09',
   },
@@ -23,8 +20,33 @@ export const PHOTOS = [
     collection: 'color',
     src: '/img/DSCF0363.JPG', width: 3340, height: 2226,
     alt: 'Curved white beams against a skyline of glass towers in Roppongi',
+    group: 'Tokyo and Mount Fuji',
     name: 'Roppongi', native: '六本木', lang: 'ja', place: 'Minato, Tokyo',
     lat: 35.66246, lon: 139.7335, tone: '#0e151a',
+  },
+  {
+    collection: 'color',
+    src: '/img/previews/DSCF1266_Alpine.webp', width: 3200, height: 2140,
+    alt: 'A palace courtyard framed by dark wooden doors and painted eaves',
+    group: 'Gyeongbokgung',
+    name: 'Gyeongbokgung', native: '경복궁', lang: 'ko', place: 'Seoul',
+    lat: 37.579884, lon: 126.9768, tone: '#181511',
+  },
+  {
+    collection: 'color',
+    src: '/img/previews/DSCF1113_Alpine.webp', width: 3200, height: 2140,
+    alt: 'A low city skyline reflected in still water under a gray sky',
+    group: 'Kyushu',
+    name: 'Ohori Park', native: '大濠公園', lang: 'ja', place: 'Fukuoka',
+    lat: 33.58609, lon: 130.37643, tone: '#10181a',
+  },
+  {
+    collection: 'color',
+    src: '/img/previews/DSCF1147_Alpine.webp', width: 3200, height: 2140,
+    alt: 'Clouds and a hillside village reflected in a lake beneath overhanging branches',
+    group: 'Kyushu',
+    name: 'Lake Kinrin', native: '金鱗湖', lang: 'ja', place: 'Yufuin',
+    lat: 33.2665, lon: 131.36865, tone: '#111713',
   },
   {
     collection: 'color',
@@ -37,35 +59,28 @@ export const PHOTOS = [
     collection: 'color',
     src: '/img/DSCF0396.JPG', width: 3340, height: 2226,
     alt: 'Mount Fuji rising above the rooftops',
+    group: 'Tokyo and Mount Fuji',
     name: 'Mount Fuji', native: '富士山', lang: 'ja', place: 'Japan',
     lat: 35.36083, lon: 138.7275, tone: '#10131b',
   },
   {
     collection: 'color',
-    ...bayArea,
-    src: '/img/kodak200/DSCF0210.JPG', preview: '/img/previews/DSCF0210.webp', width: 7728, height: 5152,
-    alt: 'Pink blossoms against a clouded blue sky', tone: '#131817',
-  },
-  {
-    collection: 'color',
-    ...bayArea,
-    src: '/img/kodak200/DSCF0237.JPG', preview: '/img/previews/DSCF0237.webp', width: 7728, height: 5152,
-    alt: 'A wooden sign in a sunlit meadow', tone: '#16190d',
-  },
-  {
-    collection: 'color',
-    ...bayArea,
+    name: 'Bay Area', place: 'California', lat: 37.74, lon: -122.25,
+    title: 'Oak trees',
     src: '/img/kodak200/DSCF0226.JPG', preview: '/img/previews/DSCF0226.webp', width: 7728, height: 5152,
+    mobileWidth: 960, displayWidth: 2560,
     alt: 'Oak trees shading a grassy clearing', tone: '#11170d',
   },
   {
     collection: 'monochrome',
     src: '/img/DSCF0853.JPG', preview: '/img/previews/DSCF0853.webp', width: 7728, height: 5152,
+    mobileWidth: 960, displayWidth: 2560,
     alt: 'A modern building and streetlights seen from below', tone: '#0b0d0d',
   },
   {
     collection: 'monochrome',
     src: '/img/DSCF0846.JPG', preview: '/img/previews/DSCF0846.webp', width: 5152, height: 7728,
+    mobileWidth: 640, displayWidth: 1707,
     alt: 'A city street lined with trees and a tall brick building', tone: '#0b0d0d',
   },
 ];

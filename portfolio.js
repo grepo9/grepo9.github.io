@@ -2,108 +2,421 @@ import { PHOTOS } from './data/photos.js';
 import { MAP, CALIFORNIA } from './data/map.js';
 
 const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const gallery = $('.gallery'), map = $('.map'), viewer = $('.viewer');
 const phone = matchMedia('(max-width: 700px)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const shown = PHOTOS.filter(photo => photo.collection === document.body.dataset.collection);
-let index = 0;       // the photo in view
+const RAIL = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
+const regions = {
+  asia: { ...MAP, overview: { x: 63, y: 16 } },
+  california: { ...CALIFORNIA, overview: { x: 0, y: 0 } },
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 
-/* ---------- minimap ---------- */
-const merc = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
-function regionFor({ lat, lon }) {
-  return [MAP, CALIFORNIA].find(({ box: [west, south, east, north] }) =>
-    lon >= west && lon <= east && lat >= south && lat <= north);
-}
-function point({ lat, lon }, region) {
-  return [(lon - region.origin.lon) * region.k, -(merc(lat) - merc(region.origin.lat)) * region.k];
-}
-let activeRegion;
-
-function drawRoute(region) {
-  const pts = shown.filter(photo => regionFor(photo) === region).map(photo => point(photo, region));
-  $('.map-land').setAttribute('d', region.land);
-  $('.map-stops').innerHTML = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4"/>`).join('');
-  let d = '';
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-    if (Math.hypot(bx - ax, by - ay) < 1) continue; // same place: no line
-    d += `M${ax} ${ay}Q${(ax + bx) / 2} ${(ay + by) / 2 - Math.hypot(bx - ax, by - ay) * 0.2} ${bx} ${by}`;
-  }
-  $('.map-trail').setAttribute('d', d);
-}
-let landing;
-function moveMap(photo, glide) {
-  clearTimeout(landing);
-  const region = regionFor(photo);
-  map.toggleAttribute('hidden', !region);
-  if (!region) return;
-  if (activeRegion !== region) {
-    activeRegion = region;
-    drawRoute(region);
-    glide = false;
-  }
-  const [x, y] = point(photo, region);
-  const pan = $('.map-pan');
-  pan.style.transition = glide ? '' : 'none';
-  pan.style.transform = `translate(${-x}px, ${-y}px)`;
-  map.setAttribute('aria-label', `Map showing ${photo.name}, ${photo.place}`);
-  if (glide && !calm.matches) {
-    $('.map-zoom').style.transform = 'scale(.5)'; // pull back, glide, settle in
-    landing = setTimeout(() => { $('.map-zoom').style.transform = 'scale(1)'; }, 750);
-  } else $('.map-zoom').style.transform = 'scale(1)';
-}
+const collection = document.body.dataset.collection;
+const shown = PHOTOS.filter(photo => photo.collection === collection);
+let index = 0;         // the photo in view
+let panels = [], points = [], pins = [], dots = [];
 
 /* ---------- gallery ---------- */
+function filename(photo) {
+  return photo.src.split('/').pop().split('.')[0];
+}
 function panel(photo, i) {
   const s = document.createElement('section');
   s.className = 'panel';
   s.innerHTML = `
     <div class="photo">
-      <button type="button">
-        <img class="image" decoding="async">
-        <img class="seal" src="/seals/seal-full-name.svg" alt="">
-      </button>
+      <button type="button"><img></button>
       <div class="caption"><h2></h2><p class="native"></p><p class="where"></p></div>
+      <img class="seal" src="/seals/seal-full-name.svg" alt="">
     </div>`;
   $('.photo', s).style.setProperty('--ratio', photo.width / photo.height);
-  const img = $('.image', s);
-  Object.assign(img, { alt: photo.alt, width: photo.width, height: photo.height, loading: i ? 'lazy' : 'eager' });
-  img.src = photo.preview || photo.src;
+  const img = $('button img', s);
+  Object.assign(img, { alt: photo.alt, width: photo.width, height: photo.height, loading: i < 2 ? 'eager' : 'lazy' });
+  const file = filename(photo);
+  const large = photo.preview || photo.src;
+  const mobileWidth = photo.mobileWidth || 960;
+  const displayWidth = photo.displayWidth || photo.width;
+  img.srcset = `/img/mobile/${file}.webp ${mobileWidth}w, ${large} ${displayWidth}w`;
+  if (i === 0) img.fetchPriority = 'high';
+  img.sizes = '(max-width: 700px) 100vw, calc(100vw - ' + RAIL + 'px)';
+  img.src = large;
   const open = $('button', s);
-  open.setAttribute('aria-label', `Open ${photo.name || photo.alt} full screen`);
+  open.setAttribute('aria-label', `Open ${photo.title || photo.name || photo.alt} full screen`);
   open.addEventListener('click', () => openViewer(i, open));
-  const caption = $('.caption', s);
-  if (!photo.name) {
-    caption.remove();
-  } else {
-    $('h2', s).textContent = photo.name;
-    const native = $('.native', s);
-    if (photo.native) {
-      native.textContent = photo.native;
-      native.lang = photo.lang;
-    } else native.remove();
-    $('.where', s).textContent = photo.place || '';
-  }
+  if (photo.name) fillCaption($('.caption', s), photo);
+  else $('.caption', s).remove();
   return s;
 }
-function arrive(i, glide = true) {
+function side(cls, label, d) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `side ${cls}`;
+  b.setAttribute('aria-label', label);
+  b.addEventListener('click', () => move(d));
+  return b;
+}
+function show() {
+  const trip = document.createElement('div'), stops = document.createElement('div'), stage = document.createElement('div');
+  trip.className = 'trip'; stops.className = 'stops'; stage.className = 'stage';
+  trip.style.setProperty('--count', shown.length);
+  stops.append(...shown.map(() => document.createElement('div')));
+  panels = shown.map(panel);
+  stage.append(...panels, side('back', 'Previous photograph', -1), side('next', 'Next photograph', 1));
+  trip.append(stops, stage);
+  gallery.replaceChildren(trip);
+  if (map) map.hidden = false;
+  arrive(0);
+}
+function tabs() {
+  const color = $('.bar a[href="/"]');
+  const m = $('[data-map]');
+  m.setAttribute('aria-expanded', mapOpen);
+  if (mapOpen) {
+    color.removeAttribute('aria-current');
+    m.setAttribute('aria-current', 'page');
+  } else {
+    color.setAttribute('aria-current', 'page');
+    m.removeAttribute('aria-current');
+  }
+}
+function arrive(i) {
   index = i;
   document.body.style.backgroundColor = shown[i].tone;
-  moveMap(shown[i], glide);
+  if (!map) return;
+  $('.ring').setAttribute('aria-label', 'Open the map. You are at ' + shown[i].name + ', ' + shown[i].place);
+  captionMap(i);
 }
-gallery.addEventListener('scroll', () => {
-  stir();
-  const line = gallery.getBoundingClientRect().top + gallery.clientHeight * 0.45;
-  const i = [...gallery.children].findIndex((p) => p.getBoundingClientRect().bottom > line);
-  if (i >= 0 && i !== index) arrive(i);
-}, { passive: true });
-/* ---------- text rests when the mouse does (desktop, mouse only) ---------- */
+function locate() {
+  let i;
+  if (!phone.matches) i = Math.min(shown.length - 1, Math.round(gallery.scrollTop / gallery.clientHeight));
+  else {
+    const line = gallery.getBoundingClientRect().top + gallery.clientHeight * 0.45;
+    i = Math.max(0, panels.findIndex((p) => p.getBoundingClientRect().bottom > line));
+  }
+  if (i !== index && picked < 0) arrive(i);
+}
+gallery.addEventListener('scroll', () => { stir(); locate(); }, { passive: true });
+
+/* ---------- the sideways glide (desktop) ----------
+   The gallery scrolls vertically and snaps, so wheels, trackpads and keys all work.
+   The photos sit in a sticky stage and glide sideways toward the current stop. */
+let pos = 0, speed = 0, tripKey = '';
+const STIFF = 5.2;     // lower is slower; the spring never overshoots
+function move(d) {
+  if (mapOpen || !viewer.hidden || phone.matches) return;
+  const h = gallery.clientHeight;
+  gallery.scrollTo({ top: (Math.round(gallery.scrollTop / h) + d) * h, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+function travel(dt) {
+  const wide = !phone.matches, W = innerWidth, H = gallery.clientHeight, n = shown.length;
+  if (wide) {
+    const to = Math.round(gallery.scrollTop / H);
+    if (calm.matches) { pos = to; speed = 0; }
+    else for (let left = dt / 1000; left > 0; left -= 0.008) {
+      const h = Math.min(0.008, left);
+      speed += (STIFF * STIFF * (to - pos) - 2 * STIFF * speed) * h;
+      pos += speed * h;
+    }
+    if (Math.abs(to - pos) < 0.0006 && Math.abs(speed) < 0.004) { pos = to; speed = 0; }
+  }
+  const key = [wide, W, H, pos].join();
+  if (key === tripKey) return;
+  tripKey = key;
+  if (!wide) { panels.forEach((p) => { p.style.transform = p.style.visibility = ''; }); return; }
+  const w = (i) => Math.min(W - RAIL, (H * shown[i].width) / shown[i].height), centre = (W + RAIL) / 2;
+  const X = [0]; // each neighbour waits just outside the window, no further
+  for (let i = 1; i < n; i++) X[i] = X[i - 1] + Math.max(centre + w(i - 1) / 2, W - centre + w(i) / 2);
+  const k = Math.max(0, Math.min(n - 2, Math.floor(pos))), at = n > 1 ? lerp(X[k], X[k + 1], pos - k) : 0;
+  panels.forEach((p, i) => {
+    const mid = centre + X[i] - at;
+    p.style.transform = `translateX(${X[i] - at}px)`;
+    p.style.visibility = mid - w(i) / 2 >= W - 0.5 || mid + w(i) / 2 <= 0.5 ? 'hidden' : '';
+  });
+  const now = Math.max(0, Math.min(n - 1, Math.round(pos))), back = $('.side.back'), next = $('.side.next');
+  back.style.width = `${Math.max(0, centre - w(now) / 2)}px`; back.style.visibility = now > 0 ? '' : 'hidden';
+  next.style.width = `${Math.max(40, W - centre - w(now) / 2)}px`; next.style.visibility = now < n - 1 ? '' : 'hidden';
+}
+let held = false, letGo; // a sideways swipe moves one photo
+gallery.addEventListener('wheel', (e) => {
+  if (phone.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  clearTimeout(letGo);
+  letGo = setTimeout(() => { held = false; }, 140);
+  if (!held && Math.abs(e.deltaX) > 6) { held = true; move(Math.sign(e.deltaX)); }
+}, { passive: false });
+gallery.addEventListener('keydown', (e) => {
+  if (phone.matches || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  e.preventDefault();
+  move(e.key === 'ArrowRight' ? 1 : -1);
+});
+
+/* ---------- minimap and full map ---------- */
+const merc = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
+const regionOf = photo => photo.lon < 0 ? 'california' : 'asia';
+function point({ lat, lon }) {
+  const { origin, k } = regions[region];
+  return [(lon - origin.lon) * k, -(merc(lat) - merc(origin.lat)) * k];
+}
+let region, groups = [], activeGroup;
+const groupFor = photo => photo.group || photo.name;
+let mapOpen = false;
+let opened = 0;        // 0 minimap, 1 full map
+let camera = [0, 0];   // the place at the centre of the minimap
+let picked = -1;       // photo chosen on the map, while it grows into place
+let mapKey = '', mapOpener;
+let returnFocus = null; // the minimap is hidden until the map has closed, so focus goes back then
+
+function fillCaption(target, photo) {
+  $('h2, .name', target).textContent = photo.name;
+  const native = $('.native', target);
+  native.hidden = !photo.native;
+  native.textContent = photo.native || '';
+  native.lang = photo.lang || '';
+  $('.where', target).textContent = photo.place;
+}
+function captionMap(i) {
+  const current = points[i] ? i : groups[0]?.indices[0] ?? i;
+  fillCaption($('.map-caption'), shown[current]);
+}
+function pinSource(photo) {
+  return '/img/pins/' + filename(photo) + '.webp';
+}
+function thumbnail(photo) {
+  const image = new Image();
+  image.alt = '';
+  image.src = pinSource(photo);
+  return image;
+}
+function drawMap(name) {
+  region = name;
+  const atlas = regions[region];
+  $('.map-land').setAttribute('d', atlas.land);
+  points = shown.map(photo => regionOf(photo) === region ? point(photo) : null);
+  camera = [...(points[index] || points.find(Boolean))];
+  const route = points.filter(Boolean);
+  $('.map-route').setAttribute('d', route.length > 1 ? 'M' + route.map(p => p.join(' ')).join('L') : '');
+  dots = route.map(() => document.createElement('span'));
+  const marker = document.createElement('span');
+  marker.className = 'map-position';
+  $('.dots').replaceChildren(...dots, marker);
+
+  groups = [];
+  shown.forEach((photo, i) => {
+    if (!points[i]) return;
+    let group = groups.find(item => item.name === groupFor(photo));
+    if (!group) {
+      group = { name: groupFor(photo), indices: [] };
+      groups.push(group);
+    }
+    group.indices.push(i);
+  });
+  pins = groups.map(group => {
+    const i = group.indices[0];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pin';
+    b.append(thumbnail(shown[i]));
+    if (group.indices.length > 1) {
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = group.indices.length;
+      b.append(count);
+      b.setAttribute('aria-label', group.name + ', ' + group.indices.length + ' photos');
+      b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', () => showChoices(group, b));
+    } else {
+      b.setAttribute('aria-label', 'Go to ' + shown[i].name + ', ' + shown[i].place);
+      b.addEventListener('click', () => choose(i));
+    }
+    ['pointerenter', 'focus'].forEach(t => b.addEventListener(t, () => captionMap(i)));
+    ['pointerleave', 'blur'].forEach(t => b.addEventListener(t, () => captionMap(index)));
+    return b;
+  });
+  $('.pins').replaceChildren(...pins);
+  $$('[data-region]').forEach(b => b.setAttribute('aria-pressed', b.dataset.region === name));
+  mapKey = '';
+  captionMap(index);
+}
+function closeChoices(refocus = false) {
+  if (!activeGroup) return;
+  $('.choices').hidden = true;
+  activeGroup.setAttribute('aria-expanded', 'false');
+  if (refocus) activeGroup.focus({ preventScroll: true });
+  activeGroup = null;
+}
+function showChoices(group, pin) {
+  if (activeGroup === pin) return closeChoices(true);
+  closeChoices();
+  activeGroup = pin;
+  pin.setAttribute('aria-expanded', 'true');
+  const choices = $('.choices');
+  choices.replaceChildren(...group.indices.map(i => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.append(thumbnail(shown[i]), shown[i].title || shown[i].name);
+    b.addEventListener('click', () => choose(i));
+    return b;
+  }));
+  choices.hidden = false;
+  $('button', choices).focus({ preventScroll: true });
+}
+function toggleMap(open, refocus = true) {
+  if (open === mapOpen) return;
+  closeChoices();
+  mapOpen = open;
+  if (open) {
+    clearTimeout(resting);
+    picked = -1;
+    captionMap(index);
+  }
+  gallery.inert = open;
+  $('.map-close').hidden = $('.map-caption').hidden = $('.regions').hidden = !open;
+  document.body.classList.remove('still');
+  tabs();
+  if (open) $('.map-close').focus({ preventScroll: true });
+  returnFocus = !open && refocus ? mapOpener : null;
+}
+function choose(i) {
+  if (!mapOpen) return;
+  // A distant slide may still be outside the browser's lazy-loading range.
+  $('button img', panels[i]).loading = 'eager';
+  gallery.style.scrollSnapType = 'none';
+  if (phone.matches) gallery.scrollTop += panels[i].getBoundingClientRect().top - gallery.getBoundingClientRect().top;
+  else gallery.scrollTop = i * gallery.clientHeight;
+  gallery.style.scrollSnapType = '';
+  picked = i; camera = [...points[i]]; pos = i; speed = 0; tripKey = '';
+  travel(16);
+  arrive(i);
+  toggleMap(false, false);
+  $('button', panels[i]).focus({ preventScroll: true });
+}
+// Follow the same progress as the photos, including between stops.
+function scrollPosition() {
+  if (!phone.matches) return pos;
+  if (picked >= 0) return picked;
+  const top = gallery.scrollTop;
+  const max = gallery.scrollHeight - gallery.clientHeight;
+  if (top >= max) return panels.length - 1;
+  const next = panels.findIndex(panel => panel.offsetTop > top);
+  if (next < 1) return 0;
+  const start = panels[next - 1].offsetTop;
+  return next - 1 + clamp((top - start) / (panels[next].offsetTop - start));
+}
+function paintMap(dt) {
+  const W = innerWidth, H = innerHeight, small = phone.matches, goal = mapOpen ? 1 : 0;
+  opened = calm.matches ? goal : clamp(opened + Math.sign(goal - opened) * Math.min(dt / 950, Math.abs(goal - opened)));
+  if (!mapOpen && opened === 0) {
+    const progress = scrollPosition();
+    const current = Math.round(progress);
+    const nextRegion = regionOf(shown[current]);
+    if (region !== nextRegion) drawMap(nextRegion);
+    const start = points[Math.floor(progress)] || points[current];
+    const end = points[Math.ceil(progress)] || points[current];
+    const fraction = progress - Math.floor(progress);
+    camera = [lerp(start[0], end[0], fraction), lerp(start[1], end[1], fraction)];
+  }
+  const key = [W, H, small, opened, camera, index, picked].join();
+  if (key === mapKey) return;
+  mapKey = key;
+
+  const t = ease(opened), r0 = small ? 42 : 56, mx = W - (small ? 12 : 18) - r0, my = (small ? 10 : 18) + r0;
+  const r = lerp(r0, Math.hypot(mx, H - my) + 4, t), atlas = $('.atlas');
+  atlas.style.clipPath = t === 1 ? 'none' : `circle(${r}px at ${mx}px ${my}px)`;
+  atlas.style.background = `rgba(${lerp(9, 13, t)}, ${lerp(16, 23, t)}, ${lerp(18, 25, t)}, ${lerp(0.8, 1, clamp(t * 5))})`;
+  atlas.style.pointerEvents = goal ? 'auto' : 'none';
+  const near = r0 / 44, whole = Math.min(W / (small ? 196 : 205), H / 170), z = near * (whole / near) ** t;
+  const ax = lerp(mx, W / 2, t), ay = lerp(my, H * (small ? 0.5 : 0.55), t);
+  const overview = regions[region].overview;
+  const cx = lerp(camera[0], overview.x, t), cy = lerp(camera[1], overview.y, t);
+  $('.atlas g').setAttribute('transform', `translate(${ax} ${ay}) scale(${z}) translate(${-cx} ${-cy})`);
+
+  // the chosen photo grows from its pin into its place; the corner stays clear for the minimap
+  const flying = picked >= 0 && !goal && t > 0, c = r0 + 4;
+  $('.pins').style.clipPath = flying ? `path(evenodd, "M0 0H${W}V${H}H0Z M${mx - c} ${my}a${c} ${c} 0 1 0 ${2 * c} 0a${c} ${c} 0 1 0 ${-2 * c} 0Z")` : 'none';
+  const marker = $('.map-position');
+  marker.style.opacity = 1 - t;
+  marker.style.transform = `translate(${mx - 3.5}px, ${my - 3.5}px)`;
+  let dotIndex = 0;
+  shown.forEach((photo, i) => {
+    if (!points[i]) return;
+    const here = i === index, x = ax + (points[i][0] - cx) * z, y = ay + (points[i][1] - cy) * z;
+    const size = lerp(here ? 7 : 5, here ? 11 : 8, t);
+    Object.assign(dots[dotIndex++].style, {
+      width: `${size}px`, height: `${size}px`,
+      background: here ? '#e0633f' : '#e9eeed',
+      boxShadow: here ? '0 0 0 4px rgb(224 99 63 / .28)' : 'none',
+      opacity: here ? t : 1,
+      transform: `translate(${x - size / 2}px, ${y - size / 2}px)`,
+    });
+  });
+  groups.forEach((group, slot) => {
+    const fly = flying && group.indices.includes(picked);
+    const i = fly ? picked : group.indices[0];
+    const photo = shown[i], here = group.indices.includes(index);
+    const anchor = points[group.indices[0]];
+    const x = ax + (anchor[0] - cx) * z, y = ay + (anchor[1] - cy) * z;
+    const pin = pins[slot];
+    const count = $('.count', pin);
+    if (count) count.hidden = fly;
+    const source = fly ? photo.preview || photo.src : pinSource(photo);
+    if (pin.firstChild.getAttribute('src') !== source) pin.firstChild.src = source;
+    const f = (small ? 40 : 78) / Math.max(photo.width, photo.height);
+    let w = photo.width * f, h = photo.height * f, left = x - w / 2, top = y - 11 - h;
+    let s = ease((r - Math.hypot(x - mx, y - my)) / (small ? 90 : 220)) * ease(t * 1.6);
+    if (fly) {
+      const to = $('button img', panels[i]).getBoundingClientRect(), g = 1 - t;
+      left = lerp(left, to.left, g); top = lerp(top, to.top, g); w = lerp(w, to.width, g); h = lerp(h, to.height, g); s = 1;
+    }
+    Object.assign(pin.style, { width: `${w}px`, height: `${h}px`, zIndex: fly ? 40 : here ? 20 : 10, transform: `translate(${left}px, ${top}px) scale(${s})`, visibility: s < 0.02 || (!goal && t === 0) ? 'hidden' : 'visible', pointerEvents: goal ? 'auto' : 'none', boxShadow: fly ? 'none' : here ? '0 0 0 2px #e0633f' : '' });
+  });
+  Object.assign($('.ring').style, { width: `${2 * r0}px`, height: `${2 * r0}px`, transform: `translate(${mx - r0}px, ${my - r0}px)`, visibility: t === 0 ? 'visible' : 'hidden' });
+  if (t === 0) {
+    picked = -1;
+    returnFocus?.focus({ preventScroll: true });
+    returnFocus = null;
+  }
+}
+function bindMap() {
+  $('.ring').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(true); });
+  $('[data-map]').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(!mapOpen); });
+  $('.map-close').addEventListener('click', () => toggleMap(false));
+  $('.atlas').addEventListener('click', () => toggleMap(false));
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !mapOpen || !viewer.hidden) return;
+    if (activeGroup) closeChoices(true);
+    else toggleMap(false);
+  });
+  $$('[data-region]').forEach(b => b.addEventListener('click', () => {
+    closeChoices();
+    drawMap(b.dataset.region);
+  }));
+  if (location.hash === '#map') {
+    mapOpener = $('[data-map]');
+    toggleMap(true);
+  }
+}
+
+/* ---------- one loop draws both; it does nothing when nothing has changed ---------- */
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(50, now - last || 16);
+  last = now;
+  travel(dt);
+  if (map) paintMap(dt);
+}
+
+/* ---------- captions fade when the mouse rests (desktop, mouse only) ---------- */
 let mouse = false, resting;
 function stir(e) {
   if (e?.pointerType) mouse = e.pointerType === 'mouse';
   document.body.classList.remove('still');
   clearTimeout(resting);
-  if (!mouse || phone.matches) return;
+  if (!mouse || phone.matches || mapOpen) return;
   resting = setTimeout(() => {
     if (!$('.bar :focus-visible, .gallery :focus-visible')) document.body.classList.add('still');
   }, 2800);
@@ -124,6 +437,7 @@ function wake() {
 }
 function openViewer(i, from) {
   at = i; opener = from;
+  gallery.inert = true;
   viewer.classList.remove('turned');
   viewer.hidden = false;
   paint(); wake();
@@ -134,6 +448,7 @@ function closeViewer() {
   if (viewer.hidden) return;
   clearTimeout(restingUi);
   viewer.hidden = true;
+  gallery.inert = false;
   wentFull = false;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   opener?.focus({ preventScroll: true });
@@ -161,5 +476,9 @@ viewer.addEventListener('keydown', (e) => {
   }
 });
 
-gallery.replaceChildren(...shown.map(panel));
-arrive(0, false);
+show();
+if (map) {
+  drawMap(regionOf(shown[index]));
+  bindMap();
+}
+requestAnimationFrame(frame);

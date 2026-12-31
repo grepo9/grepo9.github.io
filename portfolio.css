@@ -104,8 +104,9 @@ button.spot, a.spot { color: #74807d; }
 .spot.instagram .big { display: flex; align-items: center; gap: .25em; }
 .spot.instagram .big::before {
   content: '';
-  width: .82em;
-  height: .82em;
+  width: .78em;
+  height: .78em;
+  transform: translateY(.055em);
   background: currentColor;
   -webkit-mask: url('/img/instagram.svg') center / contain no-repeat;
   mask: url('/img/instagram.svg') center / contain no-repeat;

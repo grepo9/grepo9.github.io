@@ -10,7 +10,7 @@ function setupContact() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const email = $('button.email'), insta = $('a.instagram');
   const address = CONTACT.email;
-  const handle = `@${CONTACT.instagram}`;
+  const handle = CONTACT.instagram;
   email.setAttribute('aria-label', `Copy email address ${address}`);
   insta.setAttribute('aria-label', `Instagram ${handle}`);
 

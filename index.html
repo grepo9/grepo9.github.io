@@ -14,7 +14,9 @@
 <meta name="theme-color" content="#0a1416">
 <link rel="icon" href="/seals/seal-surname.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/maplibre-gl.css">
 <link rel="stylesheet" href="/portfolio.css">
+<script defer src="/maplibre-gl.js"></script>
 </head>
 <body data-collection="color">
 <header class="bar">
@@ -30,13 +32,23 @@
 <div class="map" hidden>
   <!-- One drawing serves as both the minimap and the full map: a circle clips it until it opens. -->
   <div class="atlas">
+    <div id="basemap" aria-hidden="true"></div>
     <svg aria-hidden="true"><g><path class="map-land"/><path class="map-route"/></g></svg>
     <div class="dots" aria-hidden="true"></div>
   </div>
+  <div class="credits" hidden>
+    <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>
+    <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+  </div>
   <div class="pins" role="group" aria-label="Photographs on the map"></div>
   <div class="regions" role="group" aria-label="Map regions" hidden>
-    <button type="button" data-region="asia">Korea &amp; Japan</button>
+    <button type="button" data-region="asia">Asia</button>
     <button type="button" data-region="california">California</button>
+  </div>
+  <div class="map-zoom" hidden>
+    <button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+    <button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
   </div>
   <div class="choices" role="group" aria-label="Choose a photograph" hidden></div>
   <button type="button" class="ring" aria-label="Open the map"></button>

@@ -222,7 +222,64 @@ function thumbnail(photo) {
   image.src = pinSource(photo);
   return image;
 }
+// Match the tile camera to the existing gallery projection and its moving center.
+let basemap, exploredView, syncing = false;
+function initBasemap() {
+  if (!window.maplibregl) return;
+  basemap = new maplibregl.Map({
+    container: 'basemap',
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    maxZoom: 13,
+    attributionControl: false,
+    fadeDuration: 0,
+    renderWorldCopies: false,
+    center: [126.977, 37.5826],
+    zoom: 3.2,
+    style: {
+      version: 8,
+      sources: { world: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+      layers: [
+        { id: 'land', type: 'background', paint: { 'background-color': '#3a4243' } },
+        { id: 'water', type: 'fill', source: 'world', 'source-layer': 'water',
+          paint: { 'fill-color': '#0d1719', 'fill-outline-color': '#788281' } },
+        { id: 'countries', type: 'line', source: 'world', 'source-layer': 'boundary',
+          filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
+          paint: { 'line-color': '#9aa6a4', 'line-width': 0.8, 'line-opacity': 0.55 } },
+      ],
+    },
+  });
+  basemap.touchZoomRotate.disableRotation();
+  basemap.on('move', () => {
+    if (syncing || !mapOpen || opened !== 1) return;
+    const center = basemap.getCenter();
+    const [x, y] = point({ lat: center.lat, lon: center.lng });
+    exploredView = { x, y, scale: 512 * 2 ** basemap.getZoom() / (360 * regions[region].k) };
+    mapKey = '';
+  });
+  basemap.on('error', () => {
+    $('.atlas').classList.remove('ready');
+    $('.credits').hidden = $('.map-zoom').hidden = true;
+  });
+  basemap.on('idle', () => {
+    if (!basemap.isSourceLoaded('world')) return;
+    $('.atlas').classList.add('ready');
+    $('.credits').hidden = $('.map-zoom').hidden = !mapOpen;
+  });
+}
+function syncBasemap(ax, ay, cx, cy, z) {
+  if (!basemap) return;
+  const { origin, k } = regions[region];
+  const lon = origin.lon + (cx + (innerWidth / 2 - ax) / z) / k;
+  const y = merc(origin.lat) - (cy + (innerHeight / 2 - ay) / z) / k;
+  const lat = Math.atan(Math.sinh(y * Math.PI / 180)) * 180 / Math.PI;
+  syncing = true;
+  basemap.jumpTo({ center: [lon, lat], zoom: Math.log2(360 * k * z / 512) });
+  syncing = false;
+}
 function drawMap(name) {
+  exploredView = null;
   region = name;
   const atlas = regions[region];
   $('.map-land').setAttribute('d', atlas.land);
@@ -312,6 +369,7 @@ function toggleMap(open, refocus = true) {
   }
   closeChoices();
   mapOpen = open;
+  if (!open) basemap?.stop();
   if (open) {
     clearTimeout(resting);
     picked = -1;
@@ -372,10 +430,12 @@ function paintMap(dt) {
   atlas.style.clipPath = t === 1 ? 'none' : `circle(${r}px at ${mx}px ${my}px)`;
   atlas.style.background = `rgba(${lerp(9, 13, t)}, ${lerp(16, 23, t)}, ${lerp(18, 25, t)}, ${lerp(0.8, 1, clamp(t * 5))})`;
   atlas.style.pointerEvents = goal ? 'auto' : 'none';
-  const near = r0 / 44, whole = Math.min(W / (small ? 196 : 205), H / 170), z = near * (whole / near) ** t;
-  const ax = lerp(mx, W / 2, t), ay = lerp(my, H * (small ? 0.5 : 0.55), t);
-  const overview = regions[region].overview;
+  const near = r0 / 44, whole = exploredView?.scale || Math.min(W / (small ? 196 : 205), H / 170), z = near * (whole / near) ** t;
+  const ax = lerp(mx, W / 2, t), ay = lerp(my, H * (small || exploredView ? 0.5 : 0.55), t);
+  const overview = exploredView || regions[region].overview;
   const cx = lerp(camera[0], overview.x, t), cy = lerp(camera[1], overview.y, t);
+  if (!exploredView || t < 1) syncBasemap(ax, ay, cx, cy, z);
+  $('.credits').hidden = $('.map-zoom').hidden = !mapOpen || !atlas.classList.contains('ready');
   $('.atlas g').setAttribute('transform', `translate(${ax} ${ay}) scale(${z}) translate(${-cx} ${-cy})`);
   for (const { element, position: [x, y] } of countryLabels) {
     element.hidden = t < 0.8;
@@ -426,6 +486,7 @@ function paintMap(dt) {
   });
   Object.assign($('.ring').style, { width: `${2 * r0}px`, height: `${2 * r0}px`, transform: `translate(${mx - r0}px, ${my - r0}px)`, visibility: t === 0 ? 'visible' : 'hidden' });
   if (t === 0) {
+    exploredView = null;
     picked = -1;
     returnFocus?.focus({ preventScroll: true });
     returnFocus = null;
@@ -444,7 +505,11 @@ function bindMap() {
   $('.ring').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(true); });
   $('[data-map]').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(!mapOpen); });
   $('.map-close').addEventListener('click', () => toggleMap(false));
-  $('.atlas').addEventListener('click', () => toggleMap(false));
+  $('.atlas').addEventListener('click', () => closeChoices());
+  $$('[data-zoom]').forEach(button => button.addEventListener('click', () => {
+    closeChoices();
+    basemap.zoomTo(basemap.getZoom() + Number(button.dataset.zoom), { duration: calm.matches ? 0 : 250 });
+  }));
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !mapOpen || !viewer.hidden) return;
     if (activeGroup) closeChoices(true);
@@ -539,6 +604,11 @@ viewer.addEventListener('keydown', (e) => {
 
 show();
 if (map) {
+  try {
+    initBasemap();
+  } catch (error) {
+    console.warn('Using the original map because WebGL is unavailable.', error);
+  }
   drawMap(regionOf(shown[index]));
   bindMap();
 }

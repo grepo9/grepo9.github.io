@@ -101,6 +101,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 button.spot, a.spot { color: #74807d; }
 .spot.email { left: max(176px, 17%); top: 36%; }
 .spot.instagram { left: 46%; top: 66%; }
+.spot.instagram .big { display: flex; align-items: center; gap: .25em; }
+.spot.instagram .big::before {
+  content: '';
+  width: .82em;
+  height: .82em;
+  background: currentColor;
+  -webkit-mask: url('/img/instagram.svg') center / contain no-repeat;
+  mask: url('/img/instagram.svg') center / contain no-repeat;
+}
 .hidden-seal { right: 9%; top: 17%; width: min(11vw, 120px); }
 .contact .faint-seal { opacity: .18; pointer-events: none; }
 .spot .hint { position: absolute; top: calc(100% + 8px); left: 0; font-size: 13px; line-height: 1.6; }
@@ -146,4 +155,19 @@ button.spot:hover .big, a.spot[href]:hover .big { text-decoration: underline; te
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+.atlas svg, .dots { pointer-events: none; }
+#basemap { position: absolute; inset: 0; visibility: hidden; }
+.map-zoom { position: fixed; top: 66px; right: 16px; z-index: 6; display: grid; background: #0d1719; border-radius: 8px; }
+.map-zoom button { width: 44px; height: 44px; font-size: 22px; text-align: center; }
+.map-zoom button:hover { color: #e07a58; }
+.atlas.ready #basemap { visibility: visible; }
+.atlas.ready .map-land { display: none; }
+.credits { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: 18px; display: flex; gap: 10px; font-size: 10px; white-space: nowrap; }
+.credits a { color: #b8c0bf; text-decoration: none; }
+.credits a:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  .map-zoom { right: 6px; }
+  .credits { bottom: 6px; left: 18px; transform: none; font-size: 9px; }
 }

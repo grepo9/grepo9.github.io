@@ -11,73 +11,33 @@
     <meta property="og:url" content="https://grantchiu.com/contact">
     <meta property="og:type" content="website">
     <link rel="canonical" href="https://grantchiu.com/contact">
-    <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="icon" href="/seals/seal-surname.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/fonts.css">
+    <link rel="stylesheet" href="/portfolio.css">
 </head>
-<body>
+<body data-collection="contact">
+<header class="bar">
+  <h1>Grant Chiu</h1>
+  <nav aria-label="Menu">
+    <a href="/">Color</a>
+    <a href="/monochrome/">Monochrome</a>
+    <a href="/#map">Map</a>
+    <a href="/contact/" aria-current="page">Contact</a>
+  </nav>
+</header>
 
-    <!-- Navigation -->
-    <header class="nav">
-        <a href="/" class="nav__logo">Grant Chiu</a>
-        <nav class="nav__links" id="navLinks">
-            <a href="/" class="nav__label">color</a>
-            <a href="/monochrome/">Monochrome</a>
-            <a href="/contact" class="nav__link nav__link--meta">Contact</a>
-            <a href="https://www.instagram.com/gcphoto9/" target="_blank" class="nav__instagram" aria-label="Instagram">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-                </svg>
-            </a>
-        </nav>
-        <button class="nav__hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-    </header>
+<main class="contact" aria-label="Contact">
+  <div class="glow"></div>
+  <button type="button" class="spot email"><span class="big"></span><span class="hint" role="status"></span></button>
+  <a class="spot instagram" target="_blank" rel="noopener"><span class="big"></span></a>
+  <img class="spot hidden-seal faint-seal" src="/seals/seal-full-name.svg" alt="">
+  <div class="lit" aria-hidden="true">
+    <div class="spot email"><span class="big"></span><span class="hint"></span></div>
+    <div class="spot instagram"><span class="big"></span></div>
+    <img class="spot hidden-seal" src="/seals/seal-full-name.svg" alt="">
+  </div>
+</main>
 
-    <!-- Fullscreen Mobile Nav Overlay -->
-        <div class="nav-overlay" id="navOverlay">
-            <nav class="nav-overlay__links">
-                <a href="/" class="nav__label">color</a>
-            <a href="/monochrome/">Monochrome</a>
-                <a href="https://www.instagram.com/gcphoto9/" target="_blank" class="nav__link nav__link--meta nav__link--icon" aria-label="Instagram">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-                    </svg>
-                </a>
-            </nav>
-        </div>
-
-    <main>
-        <!-- Contact -->
-        <section class="contact" id="contact">
-            <p>For inquiries, collaborations, or prints — get in touch.</p>
-            <span class="contact__email">grantc9150@gmail.com</span>
-            <br>
-            <span class="contact__email">(408) 679-1719</span>
-        </section>
-    </main>
-
-    <!-- Footer -->
-    <footer class="footer">
-        <a href="https://www.instagram.com/gcphoto9/" target="_blank" class="footer__instagram" aria-label="Instagram">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-            </svg>
-        </a>
-        <p>&copy; Copyright<br>All Rights Reserved</p>
-    </footer>
-
-    <script src="/script.js"></script>
+<script type="module" src="/contact.js"></script>
 </body>
 </html>

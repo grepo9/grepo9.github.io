@@ -23,6 +23,7 @@
     <a href="/" aria-current="page">Color</a>
     <a href="/monochrome/">Monochrome</a>
     <button type="button" data-map aria-expanded="false">Map</button>
+    <button type="button" data-collection="contact">Contact</button>
   </nav>
 </header>
 
@@ -44,6 +45,18 @@
 </div>
 
 <main class="gallery" tabindex="0" aria-label="Photographs"></main>
+
+<main class="contact" aria-label="Contact" hidden>
+  <div class="glow"></div>
+  <button type="button" class="spot email"><span class="big"></span><span class="hint" role="status"></span></button>
+  <a class="spot instagram" target="_blank" rel="noopener"><span class="big"></span></a>
+  <img class="spot hidden-seal faint-seal" src="/seals/seal-full-name.svg" alt="">
+  <div class="lit" aria-hidden="true">
+    <div class="spot email"><span class="big"></span><span class="hint"></span></div>
+    <div class="spot instagram"><span class="big"></span></div>
+    <img class="spot hidden-seal" src="/seals/seal-full-name.svg" alt="">
+  </div>
+</main>
 
 <div class="viewer" role="dialog" aria-modal="true" aria-label="Full-screen photo" tabindex="-1" hidden>
   <img alt="">

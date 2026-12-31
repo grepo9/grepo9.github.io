@@ -1,5 +1,6 @@
 import { PHOTOS } from './data/photos.js';
 import { MAP, CALIFORNIA } from './data/map.js';
+import { showContact } from './contact.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -82,15 +83,36 @@ function show() {
 }
 function tabs() {
   const color = $('.bar a[href="/"]');
+  const contact = $('[data-collection="contact"]');
   const m = $('[data-map]');
   m.setAttribute('aria-expanded', mapOpen);
-  if (mapOpen) {
-    color.removeAttribute('aria-current');
-    m.setAttribute('aria-current', 'page');
-  } else {
-    color.setAttribute('aria-current', 'page');
-    m.removeAttribute('aria-current');
+  const active = mapOpen ? m : gallery.hidden ? contact : color;
+  for (const control of [color, m, contact]) {
+    if (control === active) control.setAttribute('aria-current', 'page');
+    else control.removeAttribute('aria-current');
   }
+}
+function setContact(open) {
+  if (open && mapOpen) toggleMap(false, false);
+  gallery.hidden = map.hidden = open;
+  showContact(open);
+  document.title = open ? 'Contact | Grant Chiu' : 'Color | Grant Chiu';
+  if (open) {
+    clearTimeout(resting);
+    document.body.classList.remove('still');
+    opened = 0;
+    picked = -1;
+    mapKey = '';
+  } else {
+    gallery.scrollTop = 0;
+    pos = speed = 0;
+    tripKey = '';
+    arrive(0);
+    drawMap(regionOf(shown[0]));
+    travel(0);
+    paintMap(0);
+  }
+  tabs();
 }
 function arrive(i) {
   index = i;
@@ -284,6 +306,10 @@ function showChoices(group, pin) {
 }
 function toggleMap(open, refocus = true) {
   if (open === mapOpen) return;
+  if (open && gallery.hidden) {
+    history.replaceState(null, '', '/');
+    setContact(false);
+  }
   closeChoices();
   mapOpen = open;
   if (open) {
@@ -406,6 +432,15 @@ function paintMap(dt) {
   }
 }
 function bindMap() {
+  $('[data-collection="contact"]').addEventListener('click', () => {
+    if (gallery.hidden) return;
+    history.pushState(null, '', '/contact/');
+    setContact(true);
+  });
+  addEventListener('popstate', () => {
+    const contact = location.pathname === '/contact/';
+    if (gallery.hidden !== contact) setContact(contact);
+  });
   $('.ring').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(true); });
   $('[data-map]').addEventListener('click', (e) => { mapOpener = e.currentTarget; toggleMap(!mapOpen); });
   $('.map-close').addEventListener('click', () => toggleMap(false));
@@ -431,6 +466,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(50, now - last || 16);
   last = now;
+  if (gallery.hidden) return;
   travel(dt);
   if (map) paintMap(dt);
 }
@@ -441,7 +477,7 @@ function stir(e) {
   if (e?.pointerType) mouse = e.pointerType === 'mouse';
   document.body.classList.remove('still');
   clearTimeout(resting);
-  if (!mouse || phone.matches || mapOpen) return;
+  if (!mouse || phone.matches || mapOpen || gallery.hidden) return;
   resting = setTimeout(() => {
     if (!$('.bar :focus-visible, .gallery :focus-visible')) document.body.classList.add('still');
   }, 2800);
